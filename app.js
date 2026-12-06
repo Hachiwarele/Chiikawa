@@ -409,22 +409,38 @@ $("request-form").addEventListener("submit", (event) => {
   });
 });
 
-route();
-fetch("./gacha.json")
-  .then((response) => {
+let loadingCatalog = false;
+let catalogLoaded = false;
+
+async function refreshCatalog() {
+  if (loadingCatalog) return;
+  loadingCatalog = true;
+  try {
+    const response = await fetch("./gacha.json", { cache: "no-store" });
     if (!response.ok) throw Error("Catalog HTTP " + response.status);
-    return response.json();
-  })
-  .then((products) => {
+    const products = await response.json();
     if (!Array.isArray(products)) throw Error("Invalid catalog");
     catalog = products.length || firebaseConfig ? products : demoCatalog;
     $("demo").hidden = catalog !== demoCatalog;
+    if (!catalogLoaded && $("status").textContent === "ガチャ一覧を読み込めませんでした。") notice("");
     renderCatalog();
-  })
-  .catch((error) => {
+    catalogLoaded = true;
+  } catch (error) {
     console.error(error);
-    notice("ガチャ一覧を読み込めませんでした。");
-  });
+    if (!catalogLoaded) notice("ガチャ一覧を読み込めませんでした。");
+  } finally {
+    loadingCatalog = false;
+  }
+}
+
+route();
+refreshCatalog();
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") refreshCatalog();
+});
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) refreshCatalog();
+});
 
 if (firebaseConfig) {
   import("./cloud.js").then(async ({ connect }) => {
