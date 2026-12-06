@@ -12,7 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700;800;900&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:FILL@0..1&icon_names=account_circle,arrow_forward,close,grid_view,group,search,send&display=block" rel="stylesheet">
   <link rel="preload" href="./images/catalog-hero.webp" as="image">
-  <link rel="stylesheet" href="./style.css?v=20261206-journal">
+  <link rel="stylesheet" href="./style.css?v=20261206-heading-cleanup">
   <script type="module" src="./app.js?v=20261206-journal"></script>
 </head>
 <body>
@@ -24,7 +24,7 @@
       </a>
       <nav class="nav" aria-label="メイン">
         <a href="#catalog"><span class="icon" aria-hidden="true">grid_view</span><span>ガチャ一覧</span></a>
-        <a href="#friends"><span class="icon" aria-hidden="true">group</span><span>ともだち</span></a>
+        <a href="#friends"><span class="icon" aria-hidden="true">group</span><span>フレンド</span></a>
         <a href="#requests"><span class="icon" aria-hidden="true">send</span><span>リクエスト</span></a>
       </nav>
       <button id="account" class="outline account-button" type="button">
@@ -40,7 +40,6 @@
         <div class="hero-copy">
           <p class="hero-overline">ちいかわコレクション</p>
           <h1 id="catalog-title" tabindex="-1">ガチャ手帳</h1>
-          <p>持っているガチャも、次に欲しいガチャも。<br>お気に入りを自分の手帳に記録しよう。</p>
         </div>
       </div>
       <div class="section-head">
@@ -56,18 +55,18 @@
 
     <section id="friends" class="workspace-page" aria-labelledby="friends-title" hidden>
       <div class="page-heading">
-        <h1 id="friends-title" tabindex="-1">ともだち</h1>
-        <p>友達をフォローして、ガチャの記録を見比べよう。</p>
+        <h1 id="friends-title" tabindex="-1">フレンド</h1>
+        <p>フレンドをフォローして、ガチャの記録を見比べよう。</p>
       </div>
       <div id="friends-gate" class="panel" hidden></div>
       <div id="friends-content" class="page-grid" hidden>
         <section class="panel search-panel" aria-labelledby="friend-search-title">
-          <h2 id="friend-search-title">友達を探す</h2>
+          <h2 id="friend-search-title">フレンドを探す</h2>
           <form id="friend-search" role="search">
             <div class="inline-field">
               <label class="search">
                 <span class="icon" aria-hidden="true">search</span>
-                <input name="query" type="search" maxlength="128" placeholder="ログインID・招待用UID・表示名" aria-label="友達のIDまたは表示名" required>
+                <input name="query" type="search" maxlength="128" placeholder="ログインID・招待用UID・表示名" aria-label="フレンドのIDまたは表示名" required>
               </label>
               <button>検索</button>
             </div>
@@ -131,7 +130,6 @@
 
   <footer class="wrap site-footer">
     <span class="footer-brand">ガチャ手帳</span>
-    <span>ちいかわのファン向け非公式コレクション手帳</span>
   </footer>
 </body>
 </html>
