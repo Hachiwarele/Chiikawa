@@ -29,8 +29,12 @@ service cloud.firestore {
     match /profiles/{uid} {
       allow read: if invited();
       allow create, update: if invited() && isSelf(uid)
-        && request.resource.data.keys().hasOnly(["name"])
-        && validText(request.resource.data.name, 30);
+        && request.resource.data.keys().hasOnly(["name", "loginId"])
+        && validText(request.resource.data.name, 30)
+        && (!("loginId" in request.resource.data)
+          || (request.resource.data.loginId is string
+            && request.resource.data.loginId.matches("[a-z0-9_]{3,24}")
+            && request.auth.token.get("email", "") == request.resource.data.loginId + "@gacha-login.invalid"));
     }
     match /follows/{id} {
       allow read: if invited() && (isSelf(resource.data.from) || isSelf(resource.data.to));

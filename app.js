@@ -16,6 +16,8 @@ let user = null;
 let member = null;
 let profiles = [];
 let follows = new Set();
+let searchResults = [];
+let searched = false;
 let selected = null;
 let selectionVersion = 0;
 
@@ -305,12 +307,20 @@ function personRow(profile, toggle = false) {
   if (toggle) {
     const following = follows.has(profile.id);
     row.append(action(following ? "フォローを解除" : "フォローする", async () => {
-      await cloud.follow(user.uid, profile.id, !following);
+      const uid = user.uid;
+      await cloud.follow(uid, profile.id, !following);
+      if (uid !== user?.uid || !member) return;
       if (following) follows.delete(profile.id); else follows.add(profile.id);
       await refreshPage("friends");
     }, following ? "outline" : undefined));
   }
   return row;
+}
+
+function renderFriendResults() {
+  const output = $("people");
+  output.replaceChildren(...searchResults.map((profile) => personRow(profile, true)));
+  if (searched && !searchResults.length) output.append(element("p", "一致するメンバーが見つかりません。"));
 }
 
 async function refreshPage(page) {
@@ -319,27 +329,25 @@ async function refreshPage(page) {
     user ? "管理者からの招待が必要です。" : "ログインすると利用できます。";
   if (page === "friends") {
     $("profile-form").hidden = !allowed;
-    $("people").replaceChildren();
-    $("following").replaceChildren();
-    $("followers").replaceChildren();
+    $("friend-search").hidden = !allowed;
     if (!allowed) {
-      $("people").append(element("p", gate, "notice"));
+      $("people").replaceChildren(element("p", gate, "notice"));
+      $("following").replaceChildren();
+      $("followers").replaceChildren();
       return;
     }
+    renderFriendResults();
     const uid = user.uid;
-    const [followerIds, currentProfiles] = await Promise.all([cloud.followers(uid), cloud.profiles()]);
+    const [followingIds, followerIds] = await Promise.all([cloud.following(uid), cloud.followers(uid)]);
+    const currentProfiles = await cloud.profiles([uid, ...followingIds, ...followerIds]);
     if (uid !== user?.uid || !member) return;
+    follows = followingIds;
     profiles = currentProfiles;
-    $("people").replaceChildren();
-    $("following").replaceChildren();
-    $("followers").replaceChildren();
     $("profile-form").elements.name.value = profiles.find(({ id }) => id === uid)?.name || "";
-    const others = profiles.filter(({ id }) => id !== uid);
-    $("people").append(...others.map((profile) => personRow(profile, true)));
-    if (!others.length) $("people").append(element("p", "表示できる友達がまだいません。"));
+    renderFriendResults();
     for (const [target, ids] of [["following", follows], ["followers", followerIds]]) {
-      const people = others.filter(({ id }) => ids.has(id));
-      $(target).append(...people.map((profile) => personRow(profile)));
+      const people = profiles.filter(({ id }) => ids.has(id));
+      $(target).replaceChildren(...people.map((profile) => personRow(profile, target === "following")));
       if (!people.length) $(target).append(element("p", "まだいません。"));
     }
     return;
@@ -354,13 +362,14 @@ async function refreshPage(page) {
   const uid = user.uid;
   const admin = member.role === "admin";
   const messages = await cloud.requests(uid, admin);
+  const authors = await cloud.profiles(messages.map(({ author }) => author));
   if (uid !== user?.uid || !member) return;
   inbox.replaceChildren(element("h2", admin ? "受信箱" : "送信済み"));
   if (admin) inbox.append(element("p", "未確認 " + messages.filter(({ reviewed }) => !reviewed).length + "件"));
   if (!messages.length) inbox.append(element("p", "リクエストはまだありません。"));
   for (const message of messages) {
     const row = element("article", "", "message");
-    const name = profiles.find(({ id }) => id === message.author)?.name || "メンバー";
+    const name = authors.find(({ id }) => id === message.author)?.name || "メンバー";
     const date = message.createdAt?.toDate().toLocaleString("ja-JP") || "";
     row.append(element("h3", name), element("p", date + (message.reviewed ? "　確認済み" : "　未確認"), "meta"),
       element("p", message.body));
@@ -378,6 +387,26 @@ $("detail").addEventListener("close", () => { selected = null; selectionVersion+
 $("account").addEventListener("click", () => { renderAccount(); $("login").showModal(); });
 $("search").addEventListener("input", renderCatalog);
 window.addEventListener("hashchange", route);
+$("friend-search").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const input = form.elements.query;
+  const term = input.value.trim();
+  if (!member || !term) return;
+  run(form.querySelector("button"), async () => {
+    const uid = user.uid;
+    const results = await cloud.searchProfiles(term);
+    if (uid !== user?.uid || !member || input.value.trim() !== term) return;
+    searchResults = results.filter(({ id }) => id !== uid);
+    searched = true;
+    renderFriendResults();
+  });
+});
+$("friend-search").elements.query.addEventListener("input", () => {
+  searchResults = [];
+  searched = false;
+  renderFriendResults();
+});
 $("profile-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const form = event.currentTarget;
@@ -385,10 +414,9 @@ $("profile-form").addEventListener("submit", (event) => {
   if (!member || !name) return;
   run(form.querySelector("button"), async () => {
     await cloud.setName(user.uid, name);
-    profiles = await cloud.profiles();
+    await refreshPage("friends");
     renderAccount();
     notice("表示名を保存しました。");
-    await refreshPage("friends");
   });
 });
 $("request-form").addEventListener("submit", (event) => {
@@ -443,13 +471,16 @@ window.addEventListener("pageshow", (event) => {
 });
 
 if (firebaseConfig) {
-  import("./cloud.js").then(async ({ connect }) => {
+  import("./cloud.js?v=20261206-friend-search").then(async ({ connect }) => {
     cloud = await connect(firebaseConfig);
     cloud.onAccount(async (account) => {
       user = account;
       member = null;
       profiles = [];
       follows = new Set();
+      searchResults = [];
+      searched = false;
+      $("friend-search").reset();
       if (selected) $("detail").close();
       renderAccount();
       route();
@@ -457,8 +488,9 @@ if (firebaseConfig) {
       try {
         const membership = await cloud.membership(account.uid);
         if (user !== account || !membership) return;
-        await cloud.ensureProfile(account.uid, (cloud.accountName(account) || "メンバー").slice(0, 30));
-        const [people, following] = await Promise.all([cloud.profiles(), cloud.following(account.uid)]);
+        await cloud.ensureProfile(account, (cloud.accountName(account) || "メンバー").slice(0, 30));
+        const following = await cloud.following(account.uid);
+        const people = await cloud.profiles([account.uid, ...following]);
         if (user !== account) return;
         member = membership;
         profiles = people;

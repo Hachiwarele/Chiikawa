@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#fffaf4">
 <title>ちいかわ ガチャ手帳</title>
 <link rel="stylesheet" href="./style.css">
-<script type="module" src="./app.js?v=20261206-catalog-refresh"></script>
+<script type="module" src="./app.js?v=20261206-friend-search"></script>
 </head>
 <body>
 <header class="site-header"><div class="wrap header-inner">
@@ -21,7 +21,7 @@
 <p id="demo" class="notice" hidden>お試し用のサンプルです。記録はこのブラウザに保存されます。</p>
 <div id="cards" class="cards"></div>
 </section>
-<section id="friends" hidden><div class="panel"><h1>ともだち</h1><form id="profile-form" hidden><label>表示名<input name="name" maxlength="30" required></label><button>保存</button></form><div id="people"></div><h2>フォロー中</h2><div id="following"></div><h2>フォロワー</h2><div id="followers"></div></div></section>
+<section id="friends" hidden><div class="panel"><h1>ともだち</h1><form id="profile-form" hidden><label>表示名<input name="name" maxlength="30" required></label><button>保存</button></form><form id="friend-search" role="search" hidden><label>友達を検索<input name="query" type="search" maxlength="128" placeholder="ログインID・招待用UID・表示名" required></label><button>検索</button></form><div id="people" aria-live="polite"></div><h2>フォロー中</h2><div id="following"></div><h2>フォロワー</h2><div id="followers"></div></div></section>
 <section id="requests" hidden><div class="panel"><h1>リクエスト</h1><p>追加してほしいガチャを管理者に送れます。</p><form id="request-form" hidden><label>メッセージ<textarea name="body" maxlength="1000" required></textarea></label><label>商品ページのURL（任意）<input name="url" type="url" maxlength="500"></label><button>送信</button></form><div id="inbox"></div></div></section>
 <p id="status" class="notice" role="status" hidden></p>
 </main>
