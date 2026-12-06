@@ -1,1 +1,31 @@
-[]
+[
+  {
+    "id": "chiikawa-coin-cylinder",
+    "title": "ちいかわコインシリンダー",
+    "price": 400,
+    "image": "./images/chiikawa-coin-cylinder.webp",
+    "source": "https://www.parade-inc.net/products/c261001",
+    "variants": [
+      {
+        "id": "chiikawa-pink",
+        "name": "ちいかわ（ピンク）"
+      },
+      {
+        "id": "hachiware-blue",
+        "name": "ハチワレ（青）"
+      },
+      {
+        "id": "usagi-yellow",
+        "name": "うさぎ（黄）"
+      },
+      {
+        "id": "chiikawa-hachiware-purple",
+        "name": "ちいかわ&ハチワレ（紫）"
+      },
+      {
+        "id": "chiikawa-hachiware-usagi-green",
+        "name": "ちいかわ&ハチワレ&うさぎ（緑）"
+      }
+    ]
+  }
+]
