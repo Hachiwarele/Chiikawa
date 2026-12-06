@@ -1,9 +1,11 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
-import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+import { createUserWithEmailAndPassword, getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
 import {
   addDoc, collection, deleteDoc, doc, getDoc, getDocs, getFirestore, query,
   serverTimestamp, setDoc, updateDoc, where
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+
+const loginSuffix = "@gacha-login.invalid";
 
 export function connect(config) {
   const app = initializeApp(config);
@@ -17,7 +19,13 @@ export function connect(config) {
 
   return {
     onAccount: (callback) => onAuthStateChanged(auth, callback),
-    signIn: () => signInWithPopup(auth, new GoogleAuthProvider()),
+    signIn: (id, password, creating) => {
+      const email = id.trim().toLowerCase() + loginSuffix;
+      const authenticate = creating ? createUserWithEmailAndPassword : signInWithEmailAndPassword;
+      return authenticate(auth, email, password);
+    },
+    accountName: (account) => account.email?.endsWith(loginSuffix) ?
+      account.email.slice(0, -loginSuffix.length) : account.displayName,
     signOut: () => signOut(auth),
     membership: async (uid) => (await getDoc(ref("members", uid))).data(),
     ensureProfile: async (uid, name) => {

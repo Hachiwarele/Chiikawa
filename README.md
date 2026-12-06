@@ -28,10 +28,12 @@ GitHubへ直接追加する場合は、写真を `images/` に置き、`gacha.js
 Firebase未設定時は公開カタログを閲覧でき、4択はそのブラウザに保存されます。カタログが空の場合はお試し用の架空商品を表示します。実際のアカウント間共有を始めるには以下を設定します。
 
 1. SparkプランのFirebaseプロジェクトでWebアプリを登録し、公開用Web設定を `firebase-config.js` に貼り付けます。秘密鍵やサービスアカウント情報はこのリポジトリに追加しないでください。
-2. Authentication で Google ログインを有効にし、承認済みドメインへ `hachiwarele.github.io` を追加します。
+2. Authentication の「ログイン方法」で「メール／パスワード」を有効にします。メールリンクや匿名認証は不要です。
 3. Cloud Firestoreを本番環境モードで作成し、ルール画面に `firestore.rules` を貼り付けて公開します。CLIを使用する場合は `firebase deploy --only firestore:rules --project PROJECT_ID` でも反映できます。
-4. アプリから最初にGoogleログインするとアカウント画面にユーザーIDが表示されます。Firebase Consoleで `members/{ユーザーID}` を作り、文字列フィールド `role` に管理者は `admin`、友達は `member` を設定します。その後、対象ユーザーはアプリを再読み込みします。
+4. アプリで「新規登録」からログインIDとパスワードを作ると、アカウント画面に招待用UIDが表示されます。Firebase Consoleで `members/{招待用UID}` を作り、文字列フィールド `role` に管理者は `admin`、友達は `member` を設定します。その後、対象ユーザーはアプリを再読み込みします。
 5. 招待を取り消す場合は該当者の `members` と `profiles` のドキュメントをコンソールで削除します。 `members` を削除するとそのアカウントのアクセス権が失われます。
+
+ログインIDに `@gacha-login.invalid` を付けた値を、Firebase Authentication上のアカウント識別子として使います。実際のメールアドレス登録はありません。パスワードを忘れた場合、管理者が本人確認後に Firebase Admin SDK の `updateUser(uid, { password: newPassword })` で同じアカウントのパスワードを再設定できます。以前のGoogleログインのアカウントに記録がある場合は、新規登録の前に管理者へ連絡してください。記録は既存UIDに紐づいています。
 
 ## リクエストとDot
 

@@ -208,6 +208,72 @@ async function openProduct(product) {
   }));
 }
 
+function credentialsForm(info, creating = false) {
+  const form = element("form", "", "credentials");
+  const idLabel = element("label", "ログインID");
+  const id = element("input");
+  id.name = "username";
+  id.autocomplete = "username";
+  id.autocapitalize = "none";
+  id.spellcheck = false;
+  id.required = true;
+  id.pattern = "[A-Za-z0-9_]{3,24}";
+  id.maxLength = 24;
+  id.title = "半角英数字とアンダースコアで3〜24文字";
+  idLabel.append(id);
+  const passwordLabel = element("label", "パスワード");
+  const password = element("input");
+  password.type = "password";
+  password.name = "password";
+  password.autocomplete = creating ? "new-password" : "current-password";
+  password.required = true;
+  if (creating) password.minLength = 8;
+  passwordLabel.append(password);
+  const submit = element("button", creating ? "アカウントを作成" : "ログイン");
+  const feedback = element("p");
+  feedback.setAttribute("role", "status");
+  feedback.hidden = true;
+  form.append(idLabel, passwordLabel);
+  if (creating) form.append(element("p", "IDは半角英数字と _ で3〜24文字。パスワードは8文字以上。"));
+  const toggle = element("button", creating ? "ログインに戻る" : "新規登録", "outline");
+  toggle.type = "button";
+  toggle.addEventListener("click", () => {
+    info.replaceChildren();
+    credentialsForm(info, !creating);
+    info.querySelector("input").focus();
+  });
+  const buttons = element("div", "", "choices");
+  buttons.append(submit, toggle);
+  form.append(buttons, feedback);
+  info.append(form);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    submit.disabled = true;
+    toggle.disabled = true;
+    feedback.hidden = true;
+    try {
+      await cloud.signIn(id.value, password.value, creating);
+    } catch (error) {
+      const messages = {
+        "auth/email-already-in-use": "そのIDは使われています。別のIDを選んでください。",
+        "auth/weak-password": "別のパスワードを選んでください。",
+        "auth/password-does-not-meet-requirements": "パスワードが設定条件を満たしていません。",
+        "auth/too-many-requests": "試行回数が多すぎます。少し待ってから再試行してください。",
+        "auth/network-request-failed": "接続できませんでした。通信環境を確認してください。",
+        "auth/operation-not-allowed": "管理者がログイン方法を設定中です。",
+        "auth/configuration-not-found": "管理者がログイン方法を設定中です。"
+      };
+      feedback.textContent = messages[error.code] ??
+        (creating ? "登録できませんでした。入力内容を確認してください。" : "ログインIDかパスワードを確認してください。");
+      feedback.hidden = false;
+    } finally {
+      password.value = "";
+      submit.disabled = false;
+      toggle.disabled = false;
+    }
+  });
+}
+
 function renderAccount() {
   $("account").textContent = user ? "アカウント" : "ログイン";
   const info = $("account-info");
@@ -217,11 +283,11 @@ function renderAccount() {
   } else if (!cloud) {
     info.append(element("p", "ログイン機能を読み込めませんでした。"));
   } else if (!user) {
-    info.append(action("Googleでログイン", () => cloud.signIn()));
+    credentialsForm(info);
   } else {
-    info.append(element("p", profiles.find(({ id }) => id === user.uid)?.name || user.displayName || "ログイン中"));
+    info.append(element("p", profiles.find(({ id }) => id === user.uid)?.name || cloud.accountName(user) || "ログイン中"));
     if (!member) {
-      info.append(element("p", "招待を待っています。このユーザーIDを管理者に共有してください。"));
+      info.append(element("p", "招待を待っています。この招待用UIDを管理者に共有してください。"));
       info.append(element("code", user.uid));
       info.append(action("IDをコピー", async () => {
         await navigator.clipboard.writeText(user.uid);
@@ -375,7 +441,7 @@ if (firebaseConfig) {
       try {
         const membership = await cloud.membership(account.uid);
         if (user !== account || !membership) return;
-        await cloud.ensureProfile(account.uid, (account.displayName || "メンバー").slice(0, 30));
+        await cloud.ensureProfile(account.uid, (cloud.accountName(account) || "メンバー").slice(0, 30));
         const [people, following] = await Promise.all([cloud.profiles(), cloud.following(account.uid)]);
         if (user !== account) return;
         member = membership;
