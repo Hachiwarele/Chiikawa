@@ -1,0 +1,68 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+    function member(uid) {
+      return exists(/databases/$(database)/documents/members/$(uid));
+    }
+    function invited() {
+      return signedIn() && member(request.auth.uid);
+    }
+    function admin() {
+      return invited() && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.role == "admin";
+    }
+    function follows(uid) {
+      let id = request.auth.uid + "~" + uid;
+      return exists(/databases/$(database)/documents/follows/$(id));
+    }
+    function validText(text, maxSize) {
+      return text is string && text.size() > 0 && text.size() <= maxSize;
+    }
+    match /members/{uid} {
+      allow get: if isSelf(uid);
+    }
+    match /profiles/{uid} {
+      allow read: if invited();
+      allow create, update: if invited() && isSelf(uid)
+        && request.resource.data.keys().hasOnly(["name"])
+        && validText(request.resource.data.name, 30);
+    }
+    match /follows/{id} {
+      allow read: if invited() && (isSelf(resource.data.from) || isSelf(resource.data.to));
+      allow create: if invited()
+        && request.resource.data.keys().hasOnly(["from", "to"])
+        && isSelf(request.resource.data.from)
+        && request.resource.data.to is string
+        && request.resource.data.to != request.auth.uid
+        && id == request.auth.uid + "~" + request.resource.data.to
+        && member(request.resource.data.to);
+      allow delete: if invited() && isSelf(resource.data.from);
+    }
+    match /records/{uid}/items/{id} {
+      allow read: if invited() && (isSelf(uid) || (member(uid) && follows(uid)));
+      allow create, update: if invited() && isSelf(uid)
+        && request.resource.data.keys().hasOnly(["product", "state"])
+        && validText(request.resource.data.product, 100)
+        && request.resource.data.state in ["owned", "missing", "want", "interested"];
+    }
+    match /requests/{id} {
+      allow read: if admin() || (invited() && isSelf(resource.data.author));
+      allow create: if invited()
+        && request.resource.data.keys().hasOnly(["author", "body", "url", "createdAt", "reviewed"])
+        && isSelf(request.resource.data.author)
+        && validText(request.resource.data.body, 1000)
+        && request.resource.data.url is string
+        && request.resource.data.url.size() <= 500
+        && (request.resource.data.url == "" || request.resource.data.url.matches("https?://.+"))
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.reviewed == false;
+      allow update: if admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["reviewed"])
+        && request.resource.data.reviewed == true;
+    }
+  }
+}
