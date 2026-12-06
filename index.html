@@ -1,33 +1,137 @@
 <!doctype html>
 <html lang="ja">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#fffaf4">
-<title>ちいかわ ガチャ手帳</title>
-<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
-<link rel="stylesheet" href="./style.css">
-<script type="module" src="./app.js?v=20261206-clear-record"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f8f5">
+  <meta name="description" content="ちいかわのガチャを探して、所持や欲しいものを記録できるコレクション手帳。">
+  <title>ちいかわ ガチャ手帳</title>
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700;800;900&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:FILL@0..1&icon_names=account_circle,arrow_forward,close,grid_view,group,search,send&display=block" rel="stylesheet">
+  <link rel="preload" href="./images/catalog-hero.webp" as="image">
+  <link rel="stylesheet" href="./style.css?v=20261206-journal">
+  <script type="module" src="./app.js?v=20261206-journal"></script>
 </head>
 <body>
-<header class="site-header"><div class="wrap header-inner">
-<a class="brand" href="#catalog"><span class="logo" aria-hidden="true"></span>ガチャ手帳</a>
-<nav aria-label="メイン"><a href="#catalog">ガチャ一覧</a><a href="#friends">ともだち</a><a href="#requests">リクエスト</a></nav>
-<button id="account" class="outline" type="button">ログイン</button>
-</div></header>
-<main class="wrap">
-<section id="catalog">
-<div class="hero"><div class="hero-copy"><p>ちいかわコレクション</p><h1>ガチャ手帳</h1><p>持っているもの、次に出会いたいもの。<br>ガチャの記録をひとつの手帳に。</p></div><div class="capsules" aria-hidden="true"><i></i><i></i><i></i></div></div>
-<div class="section-head"><div><h2>ガチャ一覧</h2><p id="count"></p></div><label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="ガチャを検索" aria-label="ガチャを検索"></label></div>
-<p id="demo" class="notice" hidden>お試し用のサンプルです。記録はこのブラウザに保存されます。</p>
-<div id="cards" class="cards"></div>
-</section>
-<section id="friends" hidden><div class="panel"><h1>ともだち</h1><form id="profile-form" hidden><label>表示名<input name="name" maxlength="30" required></label><button>保存</button></form><form id="friend-search" role="search" hidden><label>友達を検索<input name="query" type="search" maxlength="128" placeholder="ログインID・招待用UID・表示名" required></label><button>検索</button></form><div id="people" aria-live="polite"></div><h2>フォロー中</h2><div id="following"></div><h2>フォロワー</h2><div id="followers"></div></div></section>
-<section id="requests" hidden><div class="panel"><h1>リクエスト</h1><p>追加してほしいガチャを管理者に送れます。</p><form id="request-form" hidden><label>メッセージ<textarea name="body" maxlength="1000" required></textarea></label><label>商品ページのURL（任意）<input name="url" type="url" maxlength="500"></label><button>送信</button></form><div id="inbox"></div></div></section>
-<p id="status" class="notice" role="status" hidden></p>
-</main>
-<dialog id="detail" aria-labelledby="detail-title"><div id="detail-inner"></div></dialog>
-<dialog id="login" aria-labelledby="login-title"><div class="dialog-body"><form method="dialog"><button class="close" aria-label="閉じる">×</button></form><h2 id="login-title">アカウント</h2><div id="account-info"></div></div></dialog>
-<footer class="wrap">ガチャ手帳 <span>ちいかわのファン向け非公式コレクション手帳</span></footer>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#catalog">
+        <img src="./apple-touch-icon.png" width="38" height="38" alt="">
+        <span>ガチャ手帳</span>
+      </a>
+      <nav class="nav" aria-label="メイン">
+        <a href="#catalog"><span class="icon" aria-hidden="true">grid_view</span><span>ガチャ一覧</span></a>
+        <a href="#friends"><span class="icon" aria-hidden="true">group</span><span>ともだち</span></a>
+        <a href="#requests"><span class="icon" aria-hidden="true">send</span><span>リクエスト</span></a>
+      </nav>
+      <button id="account" class="outline account-button" type="button">
+        <span class="icon" aria-hidden="true">account_circle</span><span id="account-label">ログイン</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap" id="main">
+    <section id="catalog" aria-labelledby="catalog-title">
+      <div class="hero">
+        <img class="hero-image" src="./images/catalog-hero.webp" alt="" fetchpriority="high">
+        <div class="hero-copy">
+          <p class="hero-overline">ちいかわコレクション</p>
+          <h1 id="catalog-title" tabindex="-1">ガチャ手帳</h1>
+          <p>持っているガチャも、次に欲しいガチャも。<br>お気に入りを自分の手帳に記録しよう。</p>
+        </div>
+      </div>
+      <div class="section-head">
+        <div class="section-title"><h2>ガチャ一覧</h2><p id="count" class="count" aria-live="polite"></p></div>
+        <label class="search">
+          <span class="icon" aria-hidden="true">search</span>
+          <input id="search" type="search" placeholder="ガチャ名・キャラクター名で検索" aria-label="ガチャを検索">
+        </label>
+      </div>
+      <p id="demo" class="notice" hidden>お試し用のサンプルです。記録はこのブラウザに保存されます。</p>
+      <div id="cards" class="cards" aria-busy="true"><p class="empty">ガチャ一覧を読み込んでいます…</p></div>
+    </section>
+
+    <section id="friends" class="workspace-page" aria-labelledby="friends-title" hidden>
+      <div class="page-heading">
+        <h1 id="friends-title" tabindex="-1">ともだち</h1>
+        <p>友達をフォローして、ガチャの記録を見比べよう。</p>
+      </div>
+      <div id="friends-gate" class="panel" hidden></div>
+      <div id="friends-content" class="page-grid" hidden>
+        <section class="panel search-panel" aria-labelledby="friend-search-title">
+          <h2 id="friend-search-title">友達を探す</h2>
+          <form id="friend-search" role="search">
+            <div class="inline-field">
+              <label class="search">
+                <span class="icon" aria-hidden="true">search</span>
+                <input name="query" type="search" maxlength="128" placeholder="ログインID・招待用UID・表示名" aria-label="友達のIDまたは表示名" required>
+              </label>
+              <button>検索</button>
+            </div>
+          </form>
+          <div id="people" aria-live="polite"></div>
+        </section>
+
+        <section class="panel following-panel" aria-labelledby="following-title">
+          <h2 id="following-title">フォロー中</h2>
+          <div id="following"></div>
+        </section>
+        <section class="panel followers-panel" aria-labelledby="followers-title">
+          <h2 id="followers-title">フォロワー</h2>
+          <div id="followers"></div>
+        </section>
+
+        <section class="panel profile-panel" aria-labelledby="profile-title">
+          <h2 id="profile-title">プロフィール</h2>
+          <form id="profile-form">
+            <label>表示名<input name="name" maxlength="30" autocomplete="nickname" required></label>
+            <button class="outline">保存</button>
+          </form>
+        </section>
+      </div>
+    </section>
+
+    <section id="requests" class="workspace-page" aria-labelledby="requests-title" hidden>
+      <div class="page-heading">
+        <h1 id="requests-title" tabindex="-1">リクエスト</h1>
+        <p>追加してほしいガチャを管理者に送れます。</p>
+      </div>
+      <div id="requests-gate" class="panel" hidden></div>
+      <div id="requests-content" class="page-grid requests-grid" hidden>
+        <section class="panel compose-panel" aria-labelledby="compose-title">
+          <h2 id="compose-title">リクエストを送る</h2>
+          <form id="request-form">
+            <label>メッセージ<textarea name="body" placeholder="例：ちいかわの新しいキーホルダーを追加してほしいです" maxlength="1000" required></textarea></label>
+            <label>商品ページのURL <span class="optional">任意</span>
+              <input name="url" type="url" placeholder="https://…" maxlength="500">
+            </label>
+            <button>送信</button>
+          </form>
+        </section>
+        <section id="inbox" class="panel inbox-panel" aria-label="リクエスト履歴"></section>
+      </div>
+    </section>
+
+    <p id="status" class="toast" role="status" hidden></p>
+  </main>
+
+  <dialog id="detail" aria-labelledby="detail-title"><div id="detail-inner"></div></dialog>
+  <dialog id="login" aria-labelledby="login-title">
+    <div class="dialog-body">
+      <div class="dialog-header">
+        <h2 id="login-title">アカウント</h2>
+        <form method="dialog"><button class="close" aria-label="閉じる"><span class="icon" aria-hidden="true">close</span></button></form>
+      </div>
+      <div id="account-info"></div>
+    </div>
+  </dialog>
+
+  <footer class="wrap site-footer">
+    <span class="footer-brand">ガチャ手帳</span>
+    <span>ちいかわのファン向け非公式コレクション手帳</span>
+  </footer>
 </body>
 </html>
