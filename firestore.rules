@@ -53,6 +53,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(["product", "state"])
         && validText(request.resource.data.product, 100)
         && request.resource.data.state in ["owned", "missing", "want", "interested"];
+      allow delete: if invited() && isSelf(uid);
     }
     match /requests/{id} {
       allow read: if admin() || (invited() && isSelf(resource.data.author));

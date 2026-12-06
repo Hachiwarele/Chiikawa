@@ -186,12 +186,17 @@ async function openProduct(product) {
         const buttons = Array.from(choices.children);
         buttons.forEach((choice) => { choice.disabled = true; });
         try {
+          const nextState = own[id] === state ? null : state;
           if (cloud && member && person === user?.uid) {
-            await cloud.setState(person, id, product.id, state);
+            await cloud.setState(person, id, product.id, nextState);
           } else if (!firebaseConfig) {
-            localStorage.setItem("gacha-states-v1", JSON.stringify({ ...localStates(), [id]: state }));
+            const states = localStates();
+            if (nextState === null) delete states[id];
+            else states[id] = nextState;
+            localStorage.setItem("gacha-states-v1", JSON.stringify(states));
           } else return;
-          own[id] = state;
+          if (nextState === null) delete own[id];
+          else own[id] = nextState;
           update();
         } finally {
           buttons.forEach((choice) => { choice.disabled = false; });
@@ -471,7 +476,7 @@ window.addEventListener("pageshow", (event) => {
 });
 
 if (firebaseConfig) {
-  import("./cloud.js?v=20261206-friend-search").then(async ({ connect }) => {
+  import("./cloud.js?v=20261206-clear-record").then(async ({ connect }) => {
     cloud = await connect(firebaseConfig);
     cloud.onAccount(async (account) => {
       user = account;

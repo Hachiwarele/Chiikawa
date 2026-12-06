@@ -69,7 +69,10 @@ export function connect(config) {
       (await rows(query(group("records", uid, "items"), where("product", "==", product))))
         .map(({ id, state }) => [id, state])
     ),
-    setState: (uid, id, product, state) => setDoc(ref("records", uid, "items", id), { product, state }),
+    setState: (uid, id, product, state) => {
+      const item = ref("records", uid, "items", id);
+      return state === null ? deleteDoc(item) : setDoc(item, { product, state });
+    },
     requests: async (uid, admin) => (await rows(admin ? group("requests") :
       query(group("requests"), where("author", "==", uid))))
       .sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0)),
