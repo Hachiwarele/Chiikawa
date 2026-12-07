@@ -1,5 +1,125 @@
 [
   {
+    "id": "chiikawa-tail-scrunchie",
+    "title": "ちいかわ マスコット付きしっぽシュシュ",
+    "price": null,
+    "image": "./images/chiikawa-tail-scrunchie.webp",
+    "source": "https://lasisa.net/post/173419",
+    "variants": [
+      {
+        "id": "chiikawa",
+        "name": "ちいかわ"
+      },
+      {
+        "id": "hachiware",
+        "name": "ハチワレ"
+      },
+      {
+        "id": "usagi",
+        "name": "うさぎ"
+      },
+      {
+        "id": "momonga",
+        "name": "モモンガ"
+      },
+      {
+        "id": "anoko",
+        "name": "あのこ"
+      }
+    ]
+  },
+  {
+    "id": "chiikawa-ochoko-3",
+    "title": "ちいかわ おちょこ3",
+    "price": 500,
+    "image": "./images/chiikawa-ochoko-3.webp",
+    "source": "https://www.parade-inc.net/products/c261101",
+    "variants": [
+      {
+        "id": "tea-dorayaki",
+        "name": "お茶とどら焼き"
+      },
+      {
+        "id": "cheers",
+        "name": "乾杯"
+      },
+      {
+        "id": "pink-genmai",
+        "name": "ピンクげんまい"
+      },
+      {
+        "id": "eat-drink",
+        "name": "食べて‼︎のんで‼︎"
+      },
+      {
+        "id": "run",
+        "name": "走るぞ"
+      },
+      {
+        "id": "bright",
+        "name": "眩しいッ"
+      }
+    ]
+  },
+  {
+    "id": "chiikawa-clinic-tote",
+    "title": "ちいかわクリニック トートバッグ",
+    "price": 500,
+    "image": "./images/chiikawa-clinic-tote.webp",
+    "source": "https://www.parade-inc.net/products/c261110",
+    "variants": [
+      {
+        "id": "take-care",
+        "name": "おだいじにね。"
+      },
+      {
+        "id": "at-times",
+        "name": "こんな時は‼︎"
+      },
+      {
+        "id": "drink-moderately",
+        "name": "ほどよく飲酒‼︎"
+      },
+      {
+        "id": "brush-teeth",
+        "name": "歯をみがこう"
+      },
+      {
+        "id": "organs",
+        "name": "ないぞういろいろ"
+      }
+    ]
+  },
+  {
+    "id": "chiikawa-puku-churu-seal-2",
+    "title": "ちいかわ PUKU CHURU seal②",
+    "price": 400,
+    "image": "./images/chiikawa-puku-churu-seal-2.webp",
+    "source": "https://www.parade-inc.net/products/c261003",
+    "variants": [
+      {
+        "id": "usagi",
+        "name": "うさぎ"
+      },
+      {
+        "id": "momonga",
+        "name": "モモンガ"
+      },
+      {
+        "id": "rakko",
+        "name": "ラッコ"
+      },
+      {
+        "id": "furuhonya",
+        "name": "古本屋"
+      },
+      {
+        "id": "mix",
+        "name": "MIX"
+      }
+    ]
+  },
+  {
     "id": "chiikawa-coin-cylinder",
     "title": "ちいかわコインシリンダー",
     "price": 400,
