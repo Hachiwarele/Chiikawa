@@ -10,10 +10,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700;800;900&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:FILL@0..1&icon_names=account_circle,arrow_forward,close,format_list_bulleted,grid_view,group,search,send&display=block" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:FILL@0..1&icon_names=account_circle,arrow_forward,close,expand_more,format_list_bulleted,grid_view,group,search,send&display=block" rel="stylesheet">
   <link rel="preload" href="./images/catalog-hero.webp" as="image">
-  <link rel="stylesheet" href="./style.css?v=20261207-collection">
-  <script type="module" src="./app.js?v=20261207-collection"></script>
+  <link rel="stylesheet" href="./style.css?v=20261208-collection-view">
+  <script type="module" src="./app.js?v=20261208-collection-view"></script>
 </head>
 <body>
   <header class="site-header">
@@ -59,10 +59,17 @@
       <div class="page-heading"><h1 id="collection-title" tabindex="-1">所持リスト</h1></div>
       <div id="collection-gate" class="panel" hidden></div>
       <div id="collection-content" hidden>
-        <label class="collection-picker" for="collection-owner">
-          <span>表示する記録</span>
-          <select id="collection-owner"><option value="">自分</option></select>
-        </label>
+        <div class="collection-toolbar">
+          <label class="collection-picker" for="collection-owner">
+            <span>表示する記録</span>
+            <select id="collection-owner"><option value="">自分</option></select>
+          </label>
+          <fieldset id="collection-view" class="collection-view">
+            <legend class="visually-hidden">表示形式</legend>
+            <label><input type="radio" name="collection-view" value="compact" checked><span>コンパクト</span></label>
+            <label><input type="radio" name="collection-view" value="full"><span>すべて表示</span></label>
+          </fieldset>
+        </div>
         <div id="collection-list" class="collection-list" aria-busy="true"></div>
       </div>
     </section>

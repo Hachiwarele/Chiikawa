@@ -26,6 +26,8 @@ let authPending = Boolean(firebaseConfig);
 let collectionVersion = 0;
 let catalogFailed = false;
 let collectionDirty = false;
+let expandedProduct = null;
+let collectionRecords = null;
 
 function element(tag, value, css) {
   const node = document.createElement(tag);
@@ -173,17 +175,11 @@ function renderCollection(list, states) {
     list.replaceChildren(element("p", "ガチャはまだ登録されていません。", "empty"));
     return;
   }
+  const compact = $("collection-view").querySelector(":checked").value === "compact";
   list.replaceChildren(...catalog.map((product) => {
-    const article = element("article", "", "panel collection-product");
-    const header = element("div", "", "collection-product-head");
     const thumb = element("span", "", "collection-thumb");
     thumb.setAttribute("aria-hidden", "true");
     thumb.append(picture(product));
-    const info = element("div");
-    const heading = element("h2");
-    const title = action("", () => openProduct(product), "collection-product-title");
-    title.append(element("span", product.title), icon("arrow_forward"));
-    heading.append(title);
     const records = element("ul", "", "collection-variants");
     let owned = 0;
     for (const variant of product.variants) {
@@ -195,7 +191,37 @@ function renderCollection(list, states) {
       row.append(element("span", variant.name), badge);
       records.append(row);
     }
-    info.append(heading, element("p", "所持 " + owned + " / " + product.variants.length + "種", "meta"));
+    const count = element("p", "所持 " + owned + " / " + product.variants.length + "種", "meta");
+    if (compact) {
+      const panel = element("details", "", "panel collection-product collection-compact");
+      panel.name = "collection-products";
+      panel.open = expandedProduct === product.id;
+      const summary = element("summary", "", "collection-product-head collection-summary");
+      summary.append(thumb, element("span", product.title, "collection-summary-title"), icon("expand_more"));
+      const body = element("div", "", "collection-expanded");
+      body.append(count, records, action("商品詳細を開く", () => openProduct(product), "outline collection-detail-action"));
+      panel.append(summary, body);
+      panel.addEventListener("toggle", () => {
+        if (!panel.isConnected) return;
+        if (panel.open) {
+          expandedProduct = product.id;
+          for (const other of list.querySelectorAll("details[open]")) {
+            if (other !== panel) other.open = false;
+          }
+        } else if (expandedProduct === product.id) {
+          expandedProduct = null;
+        }
+      });
+      return panel;
+    }
+    const article = element("article", "", "panel collection-product");
+    const header = element("div", "", "collection-product-head");
+    const info = element("div");
+    const heading = element("h2");
+    const title = action("", () => openProduct(product), "collection-product-title");
+    title.append(element("span", product.title), icon("arrow_forward"));
+    heading.append(title);
+    info.append(heading, count);
     header.append(thumb, info);
     article.append(header, records);
     return article;
@@ -204,6 +230,7 @@ function renderCollection(list, states) {
 
 async function refreshCollection() {
   const version = ++collectionVersion;
+  collectionRecords = null;
   const gate = $("collection-gate");
   const content = $("collection-content");
   const list = $("collection-list");
@@ -239,7 +266,10 @@ async function refreshCollection() {
   list.replaceChildren(element("p", "記録を読み込んでいます…", "empty"));
   try {
     const states = firebaseConfig ? await cloud.readStates(target || user.uid) : localStates();
-    if (version === collectionVersion) renderCollection(list, states);
+    if (version === collectionVersion) {
+      collectionRecords = states;
+      renderCollection(list, states);
+    }
   } catch (error) {
     if (version !== collectionVersion) return;
     console.error(error);
@@ -620,6 +650,23 @@ $("detail").addEventListener("close", () => {
 $("account").addEventListener("click", openAccount);
 $("search").addEventListener("input", renderCatalog);
 $("collection-owner").addEventListener("change", refreshCollection);
+const collectionView = $("collection-view");
+try {
+  if (localStorage.getItem("gacha-collection-view") === "full") {
+    collectionView.querySelector('[value="full"]').checked = true;
+  }
+} catch {
+  // The view switch also works when browser storage is unavailable.
+}
+collectionView.addEventListener("change", () => {
+  const view = collectionView.querySelector(":checked").value;
+  try {
+    localStorage.setItem("gacha-collection-view", view);
+  } catch {
+    // Keep the current view for this page.
+  }
+  if (collectionRecords !== null) renderCollection($("collection-list"), collectionRecords);
+});
 window.addEventListener("hashchange", () => route(true));
 $("friend-search").addEventListener("submit", (event) => {
   event.preventDefault();
@@ -736,6 +783,8 @@ if (firebaseConfig) {
       $("inbox").replaceChildren();
       collectionVersion++;
       collectionDirty = false;
+      expandedProduct = null;
+      collectionRecords = null;
       $("collection-owner").value = "";
       $("collection-list").replaceChildren();
       if (selected && previousUid && previousUid !== account?.uid) $("detail").close();
