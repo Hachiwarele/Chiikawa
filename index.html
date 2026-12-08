@@ -10,10 +10,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700;800;900&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:FILL@0..1&icon_names=account_circle,arrow_forward,close,grid_view,group,search,send&display=block" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:FILL@0..1&icon_names=account_circle,arrow_forward,close,format_list_bulleted,grid_view,group,search,send&display=block" rel="stylesheet">
   <link rel="preload" href="./images/catalog-hero.webp" as="image">
-  <link rel="stylesheet" href="./style.css?v=20261206-heading-cleanup">
-  <script type="module" src="./app.js?v=20261206-journal"></script>
+  <link rel="stylesheet" href="./style.css?v=20261207-collection">
+  <script type="module" src="./app.js?v=20261207-collection"></script>
 </head>
 <body>
   <header class="site-header">
@@ -24,6 +24,7 @@
       </a>
       <nav class="nav" aria-label="メイン">
         <a href="#catalog"><span class="icon" aria-hidden="true">grid_view</span><span>ガチャ一覧</span></a>
+        <a href="#collection"><span class="icon" aria-hidden="true">format_list_bulleted</span><span>所持リスト</span></a>
         <a href="#friends"><span class="icon" aria-hidden="true">group</span><span>フレンド</span></a>
         <a href="#requests"><span class="icon" aria-hidden="true">send</span><span>リクエスト</span></a>
       </nav>
@@ -51,6 +52,19 @@
       </div>
       <p id="demo" class="notice" hidden>お試し用のサンプルです。記録はこのブラウザに保存されます。</p>
       <div id="cards" class="cards" aria-busy="true"><p class="empty">ガチャ一覧を読み込んでいます…</p></div>
+    </section>
+
+
+    <section id="collection" class="workspace-page" aria-labelledby="collection-title" hidden>
+      <div class="page-heading"><h1 id="collection-title" tabindex="-1">所持リスト</h1></div>
+      <div id="collection-gate" class="panel" hidden></div>
+      <div id="collection-content" hidden>
+        <label class="collection-picker" for="collection-owner">
+          <span>表示する記録</span>
+          <select id="collection-owner"><option value="">自分</option></select>
+        </label>
+        <div id="collection-list" class="collection-list" aria-busy="true"></div>
+      </div>
     </section>
 
     <section id="friends" class="workspace-page" aria-labelledby="friends-title" hidden>

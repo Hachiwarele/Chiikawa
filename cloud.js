@@ -65,10 +65,11 @@ export function connect(config) {
     following: async (uid) => new Set((await rows(query(group("follows"), where("from", "==", uid)))).map(({ to }) => to)),
     followers: async (uid) => new Set((await rows(query(group("follows"), where("to", "==", uid)))).map(({ from }) => from)),
     follow: (from, to, active) => active ? setDoc(followRef(from, to), { from, to }) : deleteDoc(followRef(from, to)),
-    readStates: async (uid, product) => Object.fromEntries(
-      (await rows(query(group("records", uid, "items"), where("product", "==", product))))
-        .map(({ id, state }) => [id, state])
-    ),
+    readStates: async (uid, product) => {
+      const items = group("records", uid, "items");
+      const source = product === undefined ? items : query(items, where("product", "==", product));
+      return Object.fromEntries((await rows(source)).map(({ id, state }) => [id, state]));
+    },
     setState: (uid, id, product, state) => {
       const item = ref("records", uid, "items", id);
       return state === null ? deleteDoc(item) : setDoc(item, { product, state });

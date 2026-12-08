@@ -23,6 +23,9 @@ let selectionVersion = 0;
 let noticeTimer;
 let activePage;
 let authPending = Boolean(firebaseConfig);
+let collectionVersion = 0;
+let catalogFailed = false;
+let collectionDirty = false;
 
 function element(tag, value, css) {
   const node = document.createElement(tag);
@@ -86,8 +89,10 @@ async function run(button, callback) {
 }
 
 function route(focus = false) {
-  const page = ["friends", "requests"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "catalog";
-  for (const name of ["catalog", "friends", "requests"]) {
+  const pages = ["catalog", "collection", "friends", "requests"];
+  const target = location.hash.slice(1);
+  const page = pages.includes(target) ? target : "catalog";
+  for (const name of pages) {
     $(name).hidden = name !== page;
   }
   document.querySelectorAll(".nav a").forEach((link) => {
@@ -99,6 +104,10 @@ function route(focus = false) {
     $(page + "-title").focus({ preventScroll: true });
   }
   activePage = page;
+  if (page === "collection") {
+    refreshCollection();
+    return;
+  }
   if (page !== "catalog") refreshPage(page).catch((error) => {
     console.error(error);
     notice("情報を読み込めませんでした。");
@@ -156,6 +165,89 @@ function renderCatalog() {
   }));
   if (!matches.length) {
     cards.append(element("p", query ? "一致するガチャがありません。" : "ガチャはまだ登録されていません。", "empty"));
+  }
+}
+
+function renderCollection(list, states) {
+  if (!catalog.length) {
+    list.replaceChildren(element("p", "ガチャはまだ登録されていません。", "empty"));
+    return;
+  }
+  list.replaceChildren(...catalog.map((product) => {
+    const article = element("article", "", "panel collection-product");
+    const header = element("div", "", "collection-product-head");
+    const thumb = element("span", "", "collection-thumb");
+    thumb.setAttribute("aria-hidden", "true");
+    thumb.append(picture(product));
+    const info = element("div");
+    const heading = element("h2");
+    const title = action("", () => openProduct(product), "collection-product-title");
+    title.append(element("span", product.title), icon("arrow_forward"));
+    heading.append(title);
+    const records = element("ul", "", "collection-variants");
+    let owned = 0;
+    for (const variant of product.variants) {
+      const state = states[stateId(product, variant)];
+      if (state === "owned") owned++;
+      const row = element("li", "", "collection-variant");
+      const badge = element("span", labels[state] || "未設定", "tag");
+      badge.dataset.state = state ?? "unset";
+      row.append(element("span", variant.name), badge);
+      records.append(row);
+    }
+    info.append(heading, element("p", "所持 " + owned + " / " + product.variants.length + "種", "meta"));
+    header.append(thumb, info);
+    article.append(header, records);
+    return article;
+  }));
+}
+
+async function refreshCollection() {
+  const version = ++collectionVersion;
+  const gate = $("collection-gate");
+  const content = $("collection-content");
+  const list = $("collection-list");
+  const picker = $("collection-owner");
+  const allowed = Boolean(member) || !firebaseConfig;
+  gate.hidden = allowed;
+  content.hidden = !allowed;
+  if (!allowed) {
+    gateContent(gate, accessMessage());
+    list.replaceChildren();
+    return;
+  }
+
+  const followed = profiles.filter(({ id }) => follows.has(id));
+  const requested = picker.value;
+  picker.replaceChildren(new Option("自分", ""),
+    ...followed.map(({ id, name }) => new Option(name, id)));
+  const target = followed.some(({ id }) => id === requested) ? requested : "";
+  picker.value = target;
+  if (!catalogLoaded) {
+    list.setAttribute("aria-busy", String(!catalogFailed));
+    if (catalogFailed) {
+      const retry = element("div", "", "empty gate-content");
+      retry.append(element("p", "ガチャ一覧を読み込めませんでした。"), action("再試行", refreshCatalog, "outline"));
+      list.replaceChildren(retry);
+    } else {
+      list.replaceChildren(element("p", "ガチャ一覧を読み込んでいます…", "empty"));
+    }
+    return;
+  }
+
+  list.setAttribute("aria-busy", "true");
+  list.replaceChildren(element("p", "記録を読み込んでいます…", "empty"));
+  try {
+    const states = firebaseConfig ? await cloud.readStates(target || user.uid) : localStates();
+    if (version === collectionVersion) renderCollection(list, states);
+  } catch (error) {
+    if (version !== collectionVersion) return;
+    console.error(error);
+    const retry = element("div", "", "empty gate-content");
+    retry.append(element("p", "記録を読み込めませんでした。"), action("再試行", refreshCollection, "outline"));
+    list.replaceChildren(retry);
+  } finally {
+    if (version === collectionVersion) list.setAttribute("aria-busy", "false");
   }
 }
 
@@ -303,6 +395,10 @@ async function openProduct(product) {
           else own[id] = nextState;
           update();
           updateProgress();
+          if (activePage === "collection" && !$("collection-owner").value) {
+            collectionDirty = $("detail").open;
+            if (!collectionDirty) refreshCollection();
+          }
         } finally {
           buttons.forEach((choice) => { choice.disabled = false; });
         }
@@ -448,15 +544,19 @@ function renderFriendResults() {
   if (searched && !searchResults.length) output.append(element("p", "一致するメンバーが見つかりません。", "empty-inline"));
 }
 
+function accessMessage() {
+  if (!firebaseConfig) return "共有機能はFirebaseの設定後に使えます。";
+  if (authPending) return "アカウント情報を確認しています…";
+  return user ? "管理者からの招待が必要です。" : "ログインすると利用できます。";
+}
+
 async function refreshPage(page) {
   const allowed = Boolean(member);
-  const gate = !firebaseConfig ? "共有機能はFirebaseの設定後に使えます。" : authPending ?
-    "アカウント情報を確認しています…" : user ? "管理者からの招待が必要です。" : "ログインすると利用できます。";
   $(page + "-content").hidden = !allowed;
   const gatePanel = $(page + "-gate");
   gatePanel.hidden = allowed;
   if (!allowed) {
-    gateContent(gatePanel, gate);
+    gateContent(gatePanel, accessMessage());
     return;
   }
   if (page === "friends") {
@@ -511,9 +611,15 @@ async function refreshPage(page) {
   }
 }
 
-$("detail").addEventListener("close", () => { selected = null; selectionVersion++; });
+$("detail").addEventListener("close", () => {
+  selected = null;
+  selectionVersion++;
+  if (collectionDirty && activePage === "collection") refreshCollection();
+  collectionDirty = false;
+});
 $("account").addEventListener("click", openAccount);
 $("search").addEventListener("input", renderCatalog);
+$("collection-owner").addEventListener("change", refreshCollection);
 window.addEventListener("hashchange", () => route(true));
 $("friend-search").addEventListener("submit", (event) => {
   event.preventDefault();
@@ -581,10 +687,15 @@ async function refreshCatalog() {
     catalog = updated;
     $("demo").hidden = catalog !== demoCatalog;
     catalogLoaded = true;
-    if (changed) renderCatalog();
+    if (changed) {
+      renderCatalog();
+      if (activePage === "collection") refreshCollection();
+    }
   } catch (error) {
     console.error(error);
     if (!catalogLoaded) {
+      catalogFailed = true;
+      if (activePage === "collection") refreshCollection();
       const retry = element("div", "", "empty gate-content");
       retry.append(element("p", "ガチャ一覧を読み込めませんでした。"), action("再試行", refreshCatalog, "outline"));
       $("cards").setAttribute("aria-busy", "false");
@@ -598,14 +709,17 @@ async function refreshCatalog() {
 route();
 refreshCatalog();
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") refreshCatalog();
+  if (document.visibilityState === "visible") {
+    refreshCatalog();
+    if (activePage === "collection" && catalogLoaded && !$("detail").open) refreshCollection();
+  }
 });
 window.addEventListener("pageshow", (event) => {
   if (event.persisted) refreshCatalog();
 });
 
 if (firebaseConfig) {
-  import("./cloud.js?v=20261206-clear-record").then(async ({ connect }) => {
+  import("./cloud.js?v=20261207-collection").then(async ({ connect }) => {
     cloud = await connect(firebaseConfig);
     cloud.onAccount(async (account) => {
       const previousUid = user?.uid;
@@ -620,6 +734,10 @@ if (firebaseConfig) {
       $("profile-form").reset();
       $("request-form").reset();
       $("inbox").replaceChildren();
+      collectionVersion++;
+      collectionDirty = false;
+      $("collection-owner").value = "";
+      $("collection-list").replaceChildren();
       if (selected && previousUid && previousUid !== account?.uid) $("detail").close();
       renderAccount();
       route();
