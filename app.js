@@ -27,6 +27,7 @@ let collectionVersion = 0;
 let catalogFailed = false;
 let collectionDirty = false;
 let expandedProduct = null;
+let collectionFocus = null;
 let collectionRecords = null;
 
 function element(tag, value, css) {
@@ -51,8 +52,10 @@ function icon(name) {
 
 function notice(message, temporary = false) {
   clearTimeout(noticeTimer);
-  $("status").hidden = !message;
-  $("status").textContent = message;
+  const status = $("status");
+  status.dataset.kind = temporary ? "success" : "error";
+  status.replaceChildren();
+  if (message) status.append(icon(temporary ? "check" : "warning"), element("span", message));
   if (temporary) noticeTimer = setTimeout(() => notice(""), 3300);
 }
 
@@ -64,29 +67,39 @@ function openAccount() {
 
 function gateContent(container, message) {
   const row = element("div", "", "gate-content");
-  row.append(element("p", message));
+  row.append(icon(authPending ? "account_circle" : container.dataset.icon || "account_circle"),
+    element("p", message, authPending ? "loading-copy" : undefined));
   if (firebaseConfig && !authPending && cloud) row.append(action(user ? "アカウント" : "ログイン", openAccount, "outline"));
   container.replaceChildren(row);
 }
 
 async function run(button, callback) {
+  const hadFocus = document.activeElement === button;
   button.disabled = true;
+  button.setAttribute("aria-busy", "true");
+  const dialog = button.closest("dialog");
+  dialog?.querySelector(".action-error")?.remove();
   try {
     await callback();
   } catch (error) {
     console.error(error);
     const message = "操作を完了できませんでした。接続とアクセス権を確認して、もう一度お試しください。";
-    notice(message);
-    const dialog = button.closest("dialog");
+
     if (dialog?.open) {
-      dialog.querySelector(".action-error")?.remove();
-      const feedback = element("p", message, "notice action-error");
+      const feedback = element("p", message, "notice error action-error");
       feedback.setAttribute("role", "alert");
       dialog.append(feedback);
       feedback.scrollIntoView({ block: "nearest" });
+    } else {
+      notice(message);
     }
   } finally {
     button.disabled = false;
+    button.removeAttribute("aria-busy");
+    if (hadFocus && button.isConnected && document.activeElement === document.body &&
+        !button.closest("[hidden]") && (!dialog || dialog.open)) {
+      button.focus({ preventScroll: true });
+    }
   }
 }
 
@@ -110,10 +123,7 @@ function route(focus = false) {
     refreshCollection();
     return;
   }
-  if (page !== "catalog") refreshPage(page).catch((error) => {
-    console.error(error);
-    notice("情報を読み込めませんでした。");
-  });
+  if (page !== "catalog") loadPage(page);
 }
 
 function formattedPrice(product) {
@@ -124,7 +134,7 @@ function metadata(product) {
   return "全" + product.variants.length + "種　·　" + formattedPrice(product);
 }
 
-function picture(product, detail = false) {
+function picture(product, detail = false, eager = false) {
   if (!product.image) {
     const art = element("span", "", "art");
     art.dataset.tone = product.tone ?? 0;
@@ -135,7 +145,7 @@ function picture(product, detail = false) {
   image.src = product.image;
   image.decoding = "async";
   image.alt = product.title + "の商品写真";
-  if (!detail) image.loading = "lazy";
+  if (!detail && !eager) image.loading = "lazy";
   return image;
 }
 
@@ -143,36 +153,58 @@ function searchText(text) {
   return text.normalize("NFKC").toLocaleLowerCase("ja");
 }
 
+function emptyState(message, { glyph = "grid_view", button, error = false } = {}) {
+  const state = element("div", "", error ? "empty error" : "empty");
+  state.append(icon(glyph), element("p", message));
+  if (button) state.append(button);
+  return state;
+}
+
+function loadingState(message) {
+  const state = element("p", message, "loading-state");
+  state.setAttribute("role", "status");
+  return state;
+}
+
 function renderCatalog() {
   if (!catalogLoaded) return;
-  const query = searchText($("search").value.trim());
+  const search = $("search");
+  const query = searchText(search.value.trim());
   const matches = catalog.filter((product) =>
     [product.title, ...product.variants.map(({ name }) => name)].some((name) => searchText(name).includes(query))
   );
   $("count").textContent = matches.length + "件";
   const cards = $("cards");
   cards.setAttribute("aria-busy", "false");
-  cards.replaceChildren(...matches.map((product) => {
+  cards.replaceChildren(...matches.map((product, index) => {
     const card = action("", () => openProduct(product), "card");
+    card.setAttribute("aria-haspopup", "dialog");
     const media = element("span", "", "card-media");
     const copy = element("span", "", "card-copy");
     const meta = element("span", "", "card-meta");
-    const link = element("span", "ラインナップを見る", "card-link");
-    link.append(icon("arrow_forward"));
     meta.append(element("span", "全" + product.variants.length + "種"), element("span", formattedPrice(product), "card-price"));
-    media.append(picture(product));
-    copy.append(element("span", product.title, "card-title"), meta, link);
+    media.setAttribute("aria-hidden", "true");
+    media.append(picture(product, false, index < 3));
+    const arrow = element("span", "", "card-arrow");
+    arrow.append(icon("chevron_right"));
+    copy.append(element("span", product.title, "card-title"), meta, arrow);
     card.append(media, copy);
     return card;
   }));
   if (!matches.length) {
-    cards.append(element("p", query ? "一致するガチャがありません。" : "ガチャはまだ登録されていません。", "empty"));
+    const reset = query ? action("検索をクリア", () => {
+      search.value = "";
+      renderCatalog();
+      search.focus();
+    }, "outline") : undefined;
+    cards.append(emptyState(query ? "一致するガチャがありません。" : "ガチャはまだ登録されていません。",
+      { glyph: query ? "search" : "grid_view", button: reset }));
   }
 }
 
 function renderCollection(list, states) {
   if (!catalog.length) {
-    list.replaceChildren(element("p", "ガチャはまだ登録されていません。", "empty"));
+    list.replaceChildren(emptyState("ガチャはまだ登録されていません。"));
     return;
   }
   const compact = $("collection-view").querySelector(":checked").value === "compact";
@@ -192,14 +224,24 @@ function renderCollection(list, states) {
       records.append(row);
     }
     const count = element("p", "所持 " + owned + " / " + product.variants.length + "種", "meta");
+    const openDetails = () => {
+      collectionFocus = product.id;
+      return openProduct(product);
+    };
     if (compact) {
       const panel = element("details", "", "panel collection-product collection-compact");
       panel.name = "collection-products";
+      panel.dataset.product = product.id;
       panel.open = expandedProduct === product.id;
       const summary = element("summary", "", "collection-product-head collection-summary");
-      summary.append(thumb, element("span", product.title, "collection-summary-title"), icon("expand_more"));
+      const caption = element("span", "", "collection-caption");
+      const countLabel = element("span", count.textContent, "meta");
+      caption.append(element("span", product.title, "collection-summary-title"), countLabel);
+      summary.append(thumb, caption, icon("expand_more"));
       const body = element("div", "", "collection-expanded");
-      body.append(count, records, action("商品詳細を開く", () => openProduct(product), "outline collection-detail-action"));
+      const showDetails = action("商品詳細を開く", openDetails, "outline collection-detail-action");
+      showDetails.setAttribute("aria-haspopup", "dialog");
+      body.append(records, showDetails);
       panel.append(summary, body);
       panel.addEventListener("toggle", () => {
         if (!panel.isConnected) return;
@@ -215,10 +257,12 @@ function renderCollection(list, states) {
       return panel;
     }
     const article = element("article", "", "panel collection-product");
+    article.dataset.product = product.id;
     const header = element("div", "", "collection-product-head");
     const info = element("div");
     const heading = element("h2");
-    const title = action("", () => openProduct(product), "collection-product-title");
+    const title = action("", openDetails, "collection-product-title");
+    title.setAttribute("aria-haspopup", "dialog");
     title.append(element("span", product.title), icon("arrow_forward"));
     heading.append(title);
     info.append(heading, count);
@@ -228,7 +272,7 @@ function renderCollection(list, states) {
   }));
 }
 
-async function refreshCollection() {
+async function refreshCollection(restoreFocus = null) {
   const version = ++collectionVersion;
   collectionRecords = null;
   const gate = $("collection-gate");
@@ -253,29 +297,36 @@ async function refreshCollection() {
   if (!catalogLoaded) {
     list.setAttribute("aria-busy", String(!catalogFailed));
     if (catalogFailed) {
-      const retry = element("div", "", "empty gate-content");
-      retry.append(element("p", "ガチャ一覧を読み込めませんでした。"), action("再試行", refreshCatalog, "outline"));
-      list.replaceChildren(retry);
+      list.replaceChildren(emptyState("ガチャ一覧を読み込めませんでした。", {
+        glyph: "warning", error: true, button: action("再試行", refreshCatalog, "outline")
+      }));
     } else {
-      list.replaceChildren(element("p", "ガチャ一覧を読み込んでいます…", "empty"));
+      list.replaceChildren(loadingState("ガチャ一覧を読み込んでいます…"));
     }
     return;
   }
 
   list.setAttribute("aria-busy", "true");
-  list.replaceChildren(element("p", "記録を読み込んでいます…", "empty"));
+  if (!restoreFocus) list.replaceChildren(loadingState("記録を読み込んでいます…"));
   try {
     const states = firebaseConfig ? await cloud.readStates(target || user.uid) : localStates();
     if (version === collectionVersion) {
       collectionRecords = states;
+      const active = document.activeElement;
+      const restore = restoreFocus && activePage === "collection" &&
+        (active === document.body || active.closest("[data-product]")?.dataset.product === restoreFocus);
       renderCollection(list, states);
+      if (restore) {
+        [...list.children].find((node) => node.dataset.product === restoreFocus)
+          ?.querySelector(".collection-detail-action, .collection-product-title")?.focus({ preventScroll: true });
+      }
     }
   } catch (error) {
     if (version !== collectionVersion) return;
     console.error(error);
-    const retry = element("div", "", "empty gate-content");
-    retry.append(element("p", "記録を読み込めませんでした。"), action("再試行", refreshCollection, "outline"));
-    list.replaceChildren(retry);
+    list.replaceChildren(emptyState("記録を読み込めませんでした。", {
+      glyph: "warning", error: true, button: action("再試行", () => refreshCollection(), "outline")
+    }));
   } finally {
     if (version === collectionVersion) list.setAttribute("aria-busy", "false");
   }
@@ -312,26 +363,32 @@ async function openProduct(product) {
   const close = action("", () => $("detail").close(), "close");
   close.append(icon("close"));
   close.setAttribute("aria-label", "閉じる");
+  close.autofocus = true;
   const title = element("h2", product.title);
   title.id = "detail-title";
   header.append(title, close);
 
   const overview = element("div", "", "product-overview");
+  const zoom = icon("zoom_in");
   const media = product.image ? action("", () => {
     const expanded = overview.classList.toggle("is-expanded");
     media.setAttribute("aria-expanded", String(expanded));
     media.setAttribute("aria-label", expanded ? "商品写真を縮小" : "商品写真を拡大");
+    zoom.textContent = expanded ? "zoom_out" : "zoom_in";
+    $("detail").scrollTop = 0;
   }, "detail-media") : element("div", "", "detail-media");
   if (product.image) {
     media.setAttribute("aria-expanded", "false");
     media.setAttribute("aria-label", "商品写真を拡大");
   }
   media.append(picture(product, true));
+  if (product.image) media.append(zoom);
   const info = element("div");
   info.append(element("p", metadata(product), "meta"));
   const source = safeLink(product.source, "商品ページを開く");
   if (source) {
     source.className = "source-link";
+    source.append(icon("open_in_new"));
     info.append(source);
   }
   overview.append(media, info);
@@ -344,15 +401,23 @@ async function openProduct(product) {
   }
 
   const lineup = element("div", "", "lineup-heading");
-  lineup.append(element("h3", "ラインナップ"));
+  const lineupTitle = element("div", "", "lineup-title");
+  lineupTitle.append(element("h3", "ラインナップ"));
+  lineup.append(lineupTitle);
   const progressCopy = element("p", "", "progress-copy");
   const progress = element("progress");
   progress.max = Math.max(product.variants.length, 1);
   progress.setAttribute("aria-label", "所持している種類");
-  if (member || !firebaseConfig) lineup.append(progressCopy, progress);
+  if (member || !firebaseConfig) {
+    lineupTitle.append(progressCopy);
+    lineup.append(progress);
+  }
   const records = element("div", "", "variants");
-  body.append(lineup, records);
+  const savedMessage = element("p", "", "visually-hidden");
+  savedMessage.setAttribute("role", "status");
+  body.append(lineup, records, savedMessage);
   const dialog = $("detail");
+  dialog.querySelector(".action-error")?.remove();
   $("detail-inner").replaceChildren(body);
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
@@ -360,7 +425,8 @@ async function openProduct(product) {
   let own = firebaseConfig ? {} : localStates();
   let friends = [];
   if (cloud && member) {
-    records.textContent = "記録を読み込み中…";
+    records.setAttribute("aria-busy", "true");
+    records.append(loadingState("記録を読み込んでいます…"));
     const [ownResult, ...friendResults] = await Promise.allSettled([
       cloud.readStates(person, product.id),
       ...profiles.filter(({ id }) => follows.has(id)).map(async (profile) => ({
@@ -371,8 +437,10 @@ async function openProduct(product) {
     if (ownResult.status === "rejected") {
       console.error(ownResult.reason);
       if (version === selectionVersion) {
-        records.replaceChildren(element("p", "記録を読み込めませんでした。", "notice"),
-          action("再試行", () => openProduct(product), "outline"));
+        records.setAttribute("aria-busy", "false");
+        records.replaceChildren(emptyState("記録を読み込めませんでした。", {
+          glyph: "warning", error: true, button: action("再試行", () => openProduct(product), "outline")
+        }));
       }
       return;
     }
@@ -392,6 +460,7 @@ async function openProduct(product) {
     progressCopy.textContent = "所持 " + owned + " / " + states.length + "種　·　欲しい " + wanted + "種";
   };
   updateProgress();
+  records.setAttribute("aria-busy", "false");
   records.replaceChildren(...product.variants.map((variant) => {
     const row = element("div", "", "variant");
     const choices = element("div", "", "record-choices");
@@ -400,13 +469,14 @@ async function openProduct(product) {
     const id = stateId(product, variant);
     const current = element("p", "", "record-status");
     current.hidden = Boolean(firebaseConfig && !member);
-    current.setAttribute("aria-live", "polite");
     const update = () => {
-      current.textContent = "自分の記録：" + (labels[own[id]] || "未設定");
+      current.textContent = labels[own[id]] || "未設定";
+      current.dataset.state = own[id] || "unset";
       for (const button of choices.children) {
         button.setAttribute("aria-pressed", String(button.dataset.state === own[id]));
       }
     };
+    let confirmationTimer;
     for (const [state, label] of Object.entries(labels)) {
       const button = action(label, async () => {
         const buttons = Array.from(choices.children);
@@ -425,6 +495,16 @@ async function openProduct(product) {
           else own[id] = nextState;
           update();
           updateProgress();
+          const confirmation = nextState === null ? "記録を解除しました" : "保存しました";
+          savedMessage.textContent = variant.name + "：" + confirmation;
+          current.replaceChildren(icon("check"), element("span", confirmation));
+          current.classList.remove("confirmed");
+          requestAnimationFrame(() => current.classList.add("confirmed"));
+          clearTimeout(confirmationTimer);
+          confirmationTimer = setTimeout(() => {
+            current.classList.remove("confirmed");
+            update();
+          }, 1400);
           if (activePage === "collection" && !$("collection-owner").value) {
             collectionDirty = $("detail").open;
             if (!collectionDirty) refreshCollection();
@@ -456,6 +536,7 @@ async function openProduct(product) {
 }
 
 function credentialsForm(info, creating = false) {
+  $("login-title").textContent = creating ? "新規登録" : "ログイン";
   const form = element("form", "", "credentials");
   const idLabel = element("label", "ログインID");
   const id = element("input");
@@ -477,8 +558,8 @@ function credentialsForm(info, creating = false) {
   if (creating) password.minLength = 8;
   passwordLabel.append(password);
   const submit = element("button", creating ? "アカウントを作成" : "ログイン");
-  const feedback = element("p");
-  feedback.setAttribute("role", "status");
+  const feedback = element("p", "", "notice error");
+  feedback.setAttribute("role", "alert");
   feedback.hidden = true;
   form.append(idLabel, passwordLabel);
   if (creating) form.append(element("p", "IDは半角英数字と _ で3〜24文字。パスワードは8文字以上。"));
@@ -496,6 +577,7 @@ function credentialsForm(info, creating = false) {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     submit.disabled = true;
+    submit.setAttribute("aria-busy", "true");
     toggle.disabled = true;
     feedback.hidden = true;
     try {
@@ -516,25 +598,28 @@ function credentialsForm(info, creating = false) {
     } finally {
       password.value = "";
       submit.disabled = false;
+      submit.removeAttribute("aria-busy");
       toggle.disabled = false;
     }
   });
 }
 
 function renderAccount() {
+  $("login").querySelector(".action-error")?.remove();
+  $("login-title").textContent = "アカウント";
   $("account-label").textContent = user ? "アカウント" : "ログイン";
   const info = $("account-info");
   info.replaceChildren();
   if (!firebaseConfig) {
     info.append(element("p", "お試しモードです。ログインと友達との共有はFirebase設定後に使えます。"));
-  } else if (authPending && !cloud) {
-    info.append(element("p", "アカウント情報を確認しています…", "notice"));
+  } else if (authPending) {
+    info.append(loadingState("アカウント情報を確認しています…"));
   } else if (!cloud) {
-    info.append(element("p", "ログイン機能を読み込めませんでした。", "notice"));
+    info.append(element("p", "ログイン機能を読み込めませんでした。", "notice error"));
   } else if (!user) {
     credentialsForm(info);
   } else {
-    info.append(element("p", profiles.find(({ id }) => id === user.uid)?.name || cloud.accountName(user) || "ログイン中"));
+    info.append(element("h3", profiles.find(({ id }) => id === user.uid)?.name || cloud.accountName(user) || "ログイン中"));
     if (!member) {
       info.append(element("p", "招待を待っています。この招待用UIDを管理者に共有してください。"));
       info.append(element("code", user.uid));
@@ -607,7 +692,7 @@ async function refreshPage(page) {
     return;
   }
   const inbox = $("inbox");
-  if (!inbox.childElementCount) inbox.append(element("p", "読み込んでいます…", "empty-inline"));
+  if (!inbox.childElementCount) inbox.append(loadingState("リクエストを読み込んでいます…"));
   const uid = user.uid;
   const admin = member.role === "admin";
   const messages = await cloud.requests(uid, admin);
@@ -641,15 +726,45 @@ async function refreshPage(page) {
   }
 }
 
+async function loadPage(page) {
+  const content = $(page + "-content");
+  const uid = user?.uid;
+  content.querySelector(".page-error")?.remove();
+  if (member) {
+    content.setAttribute("aria-busy", "true");
+    if (page === "friends") {
+      for (const id of ["following", "followers"]) {
+        if (!$(id).childElementCount) $(id).append(loadingState("読み込んでいます…"));
+      }
+    }
+  }
+  try {
+    await refreshPage(page);
+  } catch (error) {
+    if (uid !== user?.uid) return;
+    console.error(error);
+    content.querySelectorAll(".loading-state").forEach((node) => node.remove());
+    const feedback = emptyState("情報を読み込めませんでした。", {
+      glyph: "warning", error: true, button: action("再試行", () => loadPage(page), "outline")
+    });
+    feedback.classList.add("page-error");
+    feedback.setAttribute("role", "alert");
+    content.prepend(feedback);
+  } finally {
+    if (uid === user?.uid) content.removeAttribute("aria-busy");
+  }
+}
+
 $("detail").addEventListener("close", () => {
   selected = null;
   selectionVersion++;
-  if (collectionDirty && activePage === "collection") refreshCollection();
+  if (collectionDirty && activePage === "collection") refreshCollection(collectionFocus);
   collectionDirty = false;
+  collectionFocus = null;
 });
 $("account").addEventListener("click", openAccount);
 $("search").addEventListener("input", renderCatalog);
-$("collection-owner").addEventListener("change", refreshCollection);
+$("collection-owner").addEventListener("change", () => refreshCollection());
 const collectionView = $("collection-view");
 try {
   if (localStorage.getItem("gacha-collection-view") === "full") {
@@ -668,6 +783,20 @@ collectionView.addEventListener("change", () => {
   if (collectionRecords !== null) renderCollection($("collection-list"), collectionRecords);
 });
 window.addEventListener("hashchange", () => route(true));
+document.querySelector(".skip-link").addEventListener("click", (event) => {
+  event.preventDefault();
+  $("main").focus();
+});
+
+const viewport = window.visualViewport;
+function updateKeyboardLayout() {
+  const keyboardInset = viewport && viewport.scale === 1
+    ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0;
+  document.documentElement.style.setProperty("--keyboard-inset", keyboardInset + "px");
+  document.body.classList.toggle("keyboard-open", keyboardInset > 100);
+}
+viewport?.addEventListener("resize", updateKeyboardLayout);
+viewport?.addEventListener("scroll", updateKeyboardLayout);
 $("friend-search").addEventListener("submit", (event) => {
   event.preventDefault();
   const form = event.currentTarget;
@@ -743,10 +872,10 @@ async function refreshCatalog() {
     if (!catalogLoaded) {
       catalogFailed = true;
       if (activePage === "collection") refreshCollection();
-      const retry = element("div", "", "empty gate-content");
-      retry.append(element("p", "ガチャ一覧を読み込めませんでした。"), action("再試行", refreshCatalog, "outline"));
       $("cards").setAttribute("aria-busy", "false");
-      $("cards").replaceChildren(retry);
+      $("cards").replaceChildren(emptyState("ガチャ一覧を読み込めませんでした。", {
+        glyph: "warning", error: true, button: action("再試行", refreshCatalog, "outline")
+      }));
     }
   } finally {
     loadingCatalog = false;
